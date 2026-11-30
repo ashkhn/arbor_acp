@@ -1,7 +1,7 @@
 defmodule Arbor.ACP.Adapters.MixProject do
   use Mix.Project
   @version "1.0.0-rc.6"
-  @rpc_requirement "~> 1.0.0-rc.4"
+  @rpc_requirement "~> 1.0.0-rc.5"
   @acp_requirement "~> 1.0.0-rc.6"
   def project do
     [
