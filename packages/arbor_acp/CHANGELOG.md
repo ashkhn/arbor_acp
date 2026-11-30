@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.0-rc.6 — 2026-11-29
+
+- Require ArborRPC 1.0.0-rc.5. It fixes a child being closed with `{:cleanup_failed, :helper_failure, {:error, :backpressure}}` when the once-a-second helper heartbeat met a large write that was still draining, which sustained writes near the frame limit triggered within about a second. It also holds an agent back when its output outruns the reader, where 1.0.0-rc.4 closed the connection with `:queue_frame_limit` once more than 1,024 frames were waiting; a burst of session updates now arrives complete. See the ArborRPC changelog for the remaining changes.
+
 - Add the optional `Arbor.ACP.Adapter` callback `fork_session/3`. `AdapterBridge` calls it in place of `fork_session/2` and passes the id of the `session/fork` request. It may return `{:pending, state}`, in which case the bridge sends nothing and the adapter answers the request later from `handle_adapter_message/2`. Adapters that only implement `fork_session/2` are unaffected.
 
 - Track ACP TypeScript SDK 2.12.0 (was 1.9.0) as the reviewed interoperability baseline. No change to the ACP v1 wire behaviour was needed. In opt-in `compaction_update` and `compaction_summary_chunk` updates, a `resource_link` whose `size` is not a whole number now has that field removed, as the SDK does; previously any number was kept.
