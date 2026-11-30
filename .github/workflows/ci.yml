@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: trust-arbor/arbor_rpc
-          ref: 9037183d453dfa62600831fa525a764a325c5cb8
+          ref: f0703ccbe50d3e83bcddf5e3a8f1f0ecae7a6144
           path: .arbor-v2/rpc
           persist-credentials: false
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
@@ -76,7 +76,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: trust-arbor/arbor_rpc
-          ref: 9037183d453dfa62600831fa525a764a325c5cb8
+          ref: f0703ccbe50d3e83bcddf5e3a8f1f0ecae7a6144
           path: .arbor-v2/rpc
           persist-credentials: false
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
@@ -112,7 +112,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: trust-arbor/arbor_rpc
-          ref: 9037183d453dfa62600831fa525a764a325c5cb8
+          ref: f0703ccbe50d3e83bcddf5e3a8f1f0ecae7a6144
           path: .arbor-v2/rpc
           persist-credentials: false
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
