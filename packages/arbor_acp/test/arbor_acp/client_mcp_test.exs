@@ -327,7 +327,56 @@ defmodule Arbor.ACP.ClientMcpTest do
     refute_outbound(ctx)
   end
 
-  test "answers unknown, pending, and gone servers with an outer error" do
+  test "serves a request sent during session/new and keeps it in flight once the session opens" do
+    provider = provider_loop(self())
+    ctx = boot(mcp_providers: %{"tools" => provider})
+
+    task =
+      Task.async(fn ->
+        Client.new_session(ctx.client, "/tmp", mcp_servers: [acp("Tools", "tools")])
+      end)
+
+    request = await_frame()
+    id = agent_mcp(ctx, "tools", "early", "server/discover")
+    assert_receive {:provider, ref, %{session_id: nil} = context, _params}
+    send_result(ctx.outbound, request["id"], %{"sessionId" => "sess-1"})
+    assert {:ok, _} = Task.await(task, 5_000)
+
+    assert :ok =
+             Client.mcp_notify(ctx.client, "tools", "early", "notifications/progress",
+               token: context.token,
+               session_id: "sess-1"
+             )
+
+    assert %{"method" => "mcp/message"} = await_frame()
+    send(provider, {:reply, ref, {:ok, %{"ok" => true}}})
+    assert %{"id" => ^id, "result" => %{"result" => %{"ok" => true}}} = await_frame()
+  end
+
+  test "serves a request sent during the first session/load on a connection" do
+    ctx =
+      boot(
+        handler: McpHandler,
+        handler_opts: [test_pid: self()],
+        mcp_providers: %{"app" => :handler}
+      )
+
+    task =
+      Task.async(fn ->
+        Client.load_session(ctx.client, "sess-load", "/tmp", mcp_servers: [acp("App", "app")])
+      end)
+
+    request = await_frame()
+    assert request["method"] == "session/load"
+    id = agent_mcp(ctx, "app", "discover", "tools/list")
+    assert_receive {:handler_mcp, "sess-load", %{"method" => "tools/list"}, _context}
+    assert %{"id" => ^id, "result" => %{"result" => %{"tools" => []}}} = await_frame()
+
+    send_result(ctx.outbound, request["id"], %{})
+    assert {:ok, _} = Task.await(task, 5_000)
+  end
+
+  test "a failed setup cancels the requests it served and drops their late results" do
     provider = provider_loop(self())
     ctx = boot(mcp_providers: %{"tools" => provider})
 
@@ -338,9 +387,20 @@ defmodule Arbor.ACP.ClientMcpTest do
 
     request = await_frame()
     id = agent_mcp(ctx, "tools", "early", "tools/list")
+    assert_receive {:provider, ref, _context, _params}
+    send_error(ctx.outbound, request["id"], -32_603, "nope")
+    assert_cancelled(await_frame(), id)
+    assert {:error, %{"message" => "nope"}} = Task.await(task, 5_000)
+
+    send(provider, {:reply, ref, {:ok, %{"late" => true}}})
+    id = agent_mcp(ctx, "tools", "after", "tools/list")
     assert_unknown_server(await_frame(), id)
-    send_result(ctx.outbound, request["id"], %{"sessionId" => "sess-1"})
-    assert {:ok, _} = Task.await(task, 5_000)
+  end
+
+  test "answers unknown and gone servers with an outer error" do
+    provider = provider_loop(self())
+    ctx = boot(mcp_providers: %{"tools" => provider})
+    open_session(ctx, [acp("Tools", "tools")])
 
     id = agent_mcp(ctx, "missing", "r1", "tools/list")
     assert_unknown_server(await_frame(), id)
