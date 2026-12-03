@@ -191,6 +191,8 @@ time (SDK requirement).
 - Two entries in one `mcpServers` list with the same id are rejected.
 - An id reserved for a session that is opening, or bound to another live
   session, is rejected with `{:error, {:invalid_params, :mcp_server_id_in_use}}`.
+  A reserved id already serves the agent's requests (see "Unknown server or
+  session").
   The agent answers the same case with JSON-RPC `-32602`.
 - `session/load` and `session/resume` may repeat the ids already bound to that
   same session. The call holds every id that session owns, including ids the
@@ -266,12 +268,21 @@ A dead provider process is unregistered. Its in-flight requests receive `-32603`
 `mcp/message` does not carry a session id. The session is the one that owns
 `serverId`.
 
-The client answers a request whose server id is not bound to a live session
-with an **outer** JSON-RPC error, not an inner `McpError`:
+A server serves requests as soon as a setup call declares it, before that call
+returns. The agent may discover or call it while it handles `session/new`,
+`session/load`, `session/resume`, or `session/fork` (MCP-over-ACP RFD,
+"Declaring a server"). Such a request belongs to the session being loaded or
+resumed, or to no session yet during `session/new` and `session/fork`, where
+the provider context has `session_id: nil`. A failed setup or a close of that
+session answers it as cancelled. A setup that succeeds keeps it in flight.
+
+The client answers a request whose server id is neither declared on a setup
+call in flight nor bound to a live session with an **outer** JSON-RPC error,
+not an inner `McpError`:
 
 | Situation | Code | Message |
 | --- | --- | --- |
-| Server id is not bound | `-32602` | Unknown MCP server |
+| Server id is not declared | `-32602` | Unknown MCP server |
 | Server id is bound but that session is gone | `-32602` | Unknown session |
 | Params fail schema checks | `-32602` | Invalid request parameters |
 | Inner request id is already in flight | `-32600` | Request id is already in use |
