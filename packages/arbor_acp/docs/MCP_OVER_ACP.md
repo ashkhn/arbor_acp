@@ -101,7 +101,10 @@ a session:
   `send(context.client, {:acp_mcp_provider_result, ref, outcome})`.
 
 `request` is the validated `mcp/message` params. `context` includes `:client`,
-`:session_id`, `:server_id`, `:request_id`, and `:token`.
+`:session_id`, `:server_id`, `:request_id`, and `:token`. `:session_id` is
+`nil` for a request the agent sends during `session/new` or `session/fork`,
+before the session has an id. The context is fixed when the request arrives:
+that callback keeps `nil` after the session opens.
 
 Outcomes:
 
@@ -123,7 +126,9 @@ are not held behind an MCP callback. Module providers leave handler state
 unchanged. `Client.disconnect/1` does not start a provider callback that has
 not already entered, including one still waiting in the handler mailbox.
 A queued callback also checks, immediately before it enters, that its
-session is still open and that its request has not been cancelled. Disconnect
+request has not been cancelled and that its session is still open or, for a
+request made during a setup call, that the call has not failed and the
+session has not been closed. Disconnect
 stops an in-flight module or `:handler` provider process. A pid provider
 stays the caller's process.
 
@@ -145,7 +150,9 @@ Arbor.ACP.Client.mcp_notify(
 only when that token still identifies the active request. A missing token, a
 finished or cancelled request, or a token from another session returns
 `{:error, :unknown_mcp_request}`. Pass `:session_id` to require that session
-as well. Reusing `serverId` and `requestId` on a later session does not
+as well. A request made during `session/new` or `session/fork` has no session
+until the call succeeds: before that, leave `:session_id` out, and afterwards
+the new session id is accepted. Reusing `serverId` and `requestId` on a later session does not
 accept the previous request's token.
 
 `unregister_mcp_provider/2` drops a provider that no live or pending session
@@ -274,7 +281,13 @@ returns. The agent may discover or call it while it handles `session/new`,
 "Declaring a server"). Such a request belongs to the session being loaded or
 resumed, or to no session yet during `session/new` and `session/fork`, where
 the provider context has `session_id: nil`. A failed setup or a close of that
-session answers it as cancelled. A setup that succeeds keeps it in flight.
+session answers it as cancelled. A setup that succeeds keeps it in flight,
+under the new session after `session/new` or `session/fork`.
+
+A load or resume that started before its session was closed serves nothing
+from then on: a request for an id it reserved is answered `-32602`
+`Unknown MCP server`. A load or resume that starts after the close serves its
+ids even while the earlier call is still in flight.
 
 The client answers a request whose server id is neither declared on a setup
 call in flight nor bound to a live session with an **outer** JSON-RPC error,
