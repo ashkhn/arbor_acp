@@ -524,7 +524,7 @@ defmodule Arbor.ACP.ClientMcpTest do
 
   test "a request that times out during session/new is answered and the session still opens" do
     provider = provider_loop(self())
-    ctx = boot(mcp_providers: %{"tools" => provider}, handler_request_timeout: 100)
+    ctx = boot(mcp_providers: %{"tools" => provider}, handler_request_timeout: 300)
 
     task =
       Task.async(fn ->
@@ -588,7 +588,32 @@ defmodule Arbor.ACP.ClientMcpTest do
 
     send(ctx.update_pid, :release_update)
     assert_receive {:session_updated, 1}
+    # The runner has taken the queued request off its mailbox once it answers.
+    handler_runner(ctx)
     refute_receive {:handler_mcp, _session_id, _request, _context}, 200
+  end
+
+  test "a load closed before it returns answers unknown server even when its provider died" do
+    provider = provider_loop(self())
+    ctx = boot(close: false, mcp_providers: %{"tools" => provider})
+
+    task =
+      Task.async(fn ->
+        Client.load_session(ctx.client, "sess-load", "/tmp", mcp_servers: [acp("Tools", "tools")])
+      end)
+
+    request = await_frame()
+    assert :ok = Client.end_session(ctx.client, "sess-load")
+
+    monitor = Process.monitor(provider)
+    Process.exit(provider, :kill)
+    assert_receive {:DOWN, ^monitor, :process, ^provider, :killed}
+
+    id = agent_mcp(ctx, "tools", "stale", "tools/list")
+    assert_unknown_server(await_frame(), id)
+
+    send_result(ctx.outbound, request["id"], %{})
+    assert {:error, {:invalid_params, :mcp_server_id_in_use}} = Task.await(task, 5_000)
   end
 
   test "a resume after end_session serves during setup and an earlier load serves nothing" do

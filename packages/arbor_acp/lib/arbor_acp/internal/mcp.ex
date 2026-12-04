@@ -261,6 +261,12 @@ defmodule Arbor.ACP.Internal.Mcp do
     end
   end
 
+  # True when `server_id` takes a request for `session_id` now. See `serves?/3`.
+  @spec serving?(t(), String.t() | nil, String.t()) :: boolean()
+  def serving?(%__MODULE__{} = table, session_id, server_id) do
+    serves?(table, session_id, server_id)
+  end
+
   @spec declared?(t(), String.t(), String.t()) :: boolean()
   def declared?(%__MODULE__{} = table, session_id, server_id) do
     owned_by?(table, session_id, server_id)

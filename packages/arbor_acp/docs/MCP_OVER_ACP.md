@@ -217,7 +217,8 @@ time (SDK requirement).
   module or `:handler` provider that has already entered is stopped. A pid
   provider is left running. A late result from any of them is dropped, so
   the caller is not left waiting for the load to finish. No new MCP request
-  is accepted for that session after the close.
+  is accepted for that session after the close, until a load or resume that
+  starts after the close declares its servers.
 - Every load, resume, or other call that reuses the session records the
   epoch when it starts. That includes a call that reserves no server id and
   a resume that omits `mcpServers`. The call may restore or register the

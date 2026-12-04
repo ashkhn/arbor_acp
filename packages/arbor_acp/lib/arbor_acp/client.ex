@@ -3007,9 +3007,15 @@ defmodule Arbor.ACP.Client do
           send_agent_request_error(state, id, -32_602, "Unknown session")
         end
 
-      # The agent may use a server while it handles the setup call that declares it.
+      # The agent may use a server while it handles the setup call that declares
+      # it. A call that started before its session was closed declares nothing
+      # any more, whatever became of the provider.
       {:pending, session_id} ->
-        accept_mcp_message(state, session_id, params, id)
+        if Mcp.serving?(state.mcp, session_id, server_id) do
+          accept_mcp_message(state, session_id, params, id)
+        else
+          send_agent_request_error(state, id, -32_602, "Unknown MCP server")
+        end
 
       :error ->
         send_agent_request_error(state, id, -32_602, "Unknown MCP server")
